@@ -204,6 +204,48 @@ h.eq.db.profile.view = "history"
 h:login()
 assert(h.eq.db.profile.view == "history", "saved history view must be preserved")
 
+-- A quest dialog can show a title shared by two different log entries.
+local sharedTitle = "Unfinished Business"
+h = newHarness(nil, {
+	{title = "Western Plaguelands", isHeader = true},
+	{title = sharedTitle, questID = 6004, level = 56, isComplete = 0},
+	{title = "Zangarmarsh", isHeader = true},
+	{title = sharedTitle, questID = 9901, level = 62, isComplete = 0},
+})
+h.env.GetTitleText = function() return sharedTitle end
+h.env.time = function() return 100 end
+h:login()
+h.eq.ScanQuestLog = h.scan
+local first, firstZone = h.eq:GetHistoryByQuestID(6004)
+local second, secondZone = h.eq:GetHistoryByQuestID(9901)
+assert(firstZone == 28 and secondZone == 3521)
+h.entries[4].isComplete = 1
+h.eq:QUEST_COMPLETE()
+assert(first.status == 0 and second.status == 0, "a shared title must not mark the first quest ready")
+h.eq:RunScheduledQuestLogScan(1)
+assert(first.status == 0 and second.status == 1, "the log must identify the ready quest by ID")
+
+h.entries[2], h.entries[4] = h.entries[4], h.entries[2]
+h.eq:QUEST_PROGRESS()
+assert(second.status == 1, "reversing log order must not reset the ready quest")
+h.entries[2], h.entries[4] = h.entries[4], h.entries[2]
+h.eq:QUEST_FAILED(sharedTitle)
+assert(not first.failed and not second.failed)
+h.eq:QUEST_TURNED_IN()
+assert(not first.completed and not second.completed)
+h.eq:QUEST_TURNED_IN(9901)
+assert(first.status == 0 and second.status == 2 and second.completed == 100)
+
+-- The remaining quest still matches even though a header has the same name.
+h.entries[4] = nil
+h.entries[3].title = sharedTitle
+local index, category, id, _, _, level = h.eq:FindQuestLogEntryByName(sharedTitle)
+assert(index == 2 and category == "Western Plaguelands" and id == 6004 and level == 56)
+h.eq:QUEST_COMPLETE()
+assert(first.status == 1 and second.status == 2)
+h.eq:QUEST_PROGRESS()
+assert(first.status == 0 and second.status == 2)
+
 -- Missing saved-zone data must stay quiet even when the real saved view renders.
 local failureModes = {"MISSING", "DISABLED", "BROKEN", "LOAD_FAILED", "NO_DATA"}
 for _, reason in ipairs(failureModes) do

@@ -1353,21 +1353,29 @@ end
 function EveryQuest:FindQuestLogEntryByName(questName)
 	if not questName then return end
 
-	local category
+	local category, match, matchIndex, matchCategory
 	for index = 1, getNumQuestLogEntries() do
 		local info = getQuestLogInfo(index)
 		if info and info.title then
 			if info.isHeader then
 				category = info.title
 			elseif info.title == questName then
-				local questid = tonumber(info.questID)
-				local daily = isQuestLogInfoDaily(info)
-				local level = tonumber(info.level)
-				rememberQuestContext(questid, category, info.title, daily, level)
-				return index, category, questid, statusFromQuestLog(info.isComplete), daily, level
+				if match then
+					-- Let the log resolve both quests by ID.
+					self:ScheduleQuestLogScan()
+					return
+				end
+				match, matchIndex, matchCategory = info, index, category
 			end
 		end
 	end
+
+	if not match then return end
+	local questid = tonumber(match.questID)
+	local daily = isQuestLogInfoDaily(match)
+	local level = tonumber(match.level)
+	rememberQuestContext(questid, matchCategory, questName, daily, level)
+	return matchIndex, matchCategory, questid, statusFromQuestLog(match.isComplete), daily, level
 end
 
 function EveryQuest:GetHistoryByQuestID(questid)

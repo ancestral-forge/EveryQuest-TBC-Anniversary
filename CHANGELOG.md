@@ -9,6 +9,8 @@ release-5 provenance is documented in `SVN_IMPORT_NOTES.md`.
 
 ### Fixed
 
+- When two quests share a name, EveryQuest now checks the quest log before
+  updating their progress.
 - Keep status changes and Clear Status on the quest you right-clicked, even
   if the list refreshes or scrolls while the menu is open.
 - A quest you abandon and pick up again now shows Failed if you fail the new attempt.
