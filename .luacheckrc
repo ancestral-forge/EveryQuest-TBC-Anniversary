@@ -33,6 +33,7 @@ read_globals = {
 
 	-- Addon lifecycle and UI
 	"C_AddOns",
+	"C_Map",
 	"C_QuestLog",
 	"CloseDropDownMenus",
 	"CreateFrame",

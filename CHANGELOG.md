@@ -13,6 +13,7 @@ release-5 provenance is documented in `SVN_IMPORT_NOTES.md`.
   updating their progress.
 - Keep status changes and Clear Status on the quest you right-clicked, even
   if the list refreshes or scrolls while the menu is open.
+- Current Zone now recognizes local zone names on non-English clients.
 - A quest you abandon and pick up again now shows Failed if you fail the new attempt.
 
 ## [2026.4.1] - 2026-10-23
