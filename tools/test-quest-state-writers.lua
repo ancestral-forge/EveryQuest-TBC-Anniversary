@@ -16,7 +16,7 @@ addon.db = {char = {history = {[10] = {}}}}
 addon.QuestStore:SetHistoryRoot(addon.db.char.history)
 addon.QuestStore:Configure({groupOrder = {"Test"}})
 addon.QuestStore:RegisterGroup("Test", data.Test)
-addon.QuestRelations:Configure({getQuestieLoader = function() return nil end})
+addon.QuestRelations:Configure({getQuestieDB = function() return nil end})
 function addon:GetHistoryByQuestID(id) return self.QuestStore:GetHistory(id) end
 function addon:FindQuestLogEntryByID() end
 function addon:GetQuestData(id) return self.QuestStore:GetStaticQuest(id), 10 end

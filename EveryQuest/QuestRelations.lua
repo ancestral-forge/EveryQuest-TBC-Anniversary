@@ -62,8 +62,15 @@ local function hasRelationships(result)
 	return false
 end
 
-local function defaultQuestieLoader()
-	return _G and _G.QuestieLoader or nil
+local function defaultQuestieDB()
+	local getLibrary = _G.GetLibQuestieDB
+	if getLibrary == nil then
+		-- QuestieDB releases before contract 6 only expose the global.
+		return _G.LibQuestieDB
+	end
+	if type(getLibrary) == "function" then
+		return getLibrary(6, "EveryQuest")
+	end
 end
 
 function QuestRelations:Create(bundled, options)
@@ -71,7 +78,7 @@ function QuestRelations:Create(bundled, options)
 		bundledByID = {},
 		reverseFollowUps = {},
 		questieCache = {},
-		getQuestieLoader = defaultQuestieLoader,
+		getQuestieDB = defaultQuestieDB,
 	}, QuestRelations)
 	service:Configure(options)
 	service:SetBundledRelations(bundled)
@@ -80,8 +87,9 @@ end
 
 function QuestRelations:Configure(options)
 	options = options or {}
-	if options.getQuestieLoader ~= nil then
-		self.getQuestieLoader = options.getQuestieLoader
+	if options.getQuestieDB ~= nil then
+		self.getQuestieDB = options.getQuestieDB
+		self.questieDB = nil
 		self.questieCache = {}
 	end
 	return self
@@ -131,44 +139,28 @@ function QuestRelations:SetBundledRelations(bundled)
 	return self
 end
 
+local function readQuestieFollowUp(service, questID)
+	local db = service.questieDB or service.getQuestieDB()
+	if type(db) ~= "table" or type(db.Quest) ~= "table" or type(db.Quest.Get) ~= "function" then
+		return nil
+	end
+	return db.Quest.Get(questID, "nextQuestInChain"), db
+end
+
 function QuestRelations:QueryQuestieFollowUp(questID)
 	local cached = self.questieCache[questID]
 	if cached then
 		return cached
 	end
-	if type(self.getQuestieLoader) ~= "function" then
-		return nil
-	end
 
-	local loaderOK, questieLoader = pcall(self.getQuestieLoader)
-	if not loaderOK or type(questieLoader) ~= "table" then
+	local ok, nextQuestID, db = pcall(readQuestieFollowUp, self, questID)
+	-- Zero is a normal end of chain. Keep the binding, but retry the ID later.
+	local validID = ok and normalizeQuestID(nextQuestID)
+	if not validID or validID == questID then
+		self.questieDB = ok and nextQuestID == 0 and db or nil
 		return nil
 	end
-	local importLookupOK, importModule = pcall(function()
-		return questieLoader.ImportModule
-	end)
-	if not importLookupOK or type(importModule) ~= "function" then
-		return nil
-	end
-	local importOK, questieDB = pcall(importModule, questieLoader, "QuestieDB")
-	if not importOK or type(questieDB) ~= "table" then
-		return nil
-	end
-	local queryLookupOK, queryQuestSingle = pcall(function()
-		return questieDB.QueryQuestSingle
-	end)
-	if not queryLookupOK or type(queryQuestSingle) ~= "function" then
-		return nil
-	end
-	local queryOK, nextQuestID = pcall(queryQuestSingle, questID, "nextQuestInChain")
-	if not queryOK then
-		return nil
-	end
-
-	nextQuestID = normalizeQuestID(nextQuestID)
-	if not nextQuestID or nextQuestID == questID then
-		return nil
-	end
+	self.questieDB = db
 	self.questieCache[questID] = nextQuestID
 	return nextQuestID
 end

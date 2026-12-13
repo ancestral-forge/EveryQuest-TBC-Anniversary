@@ -22,7 +22,7 @@ local bundled = {
 	[120] = {requiresAll = {90}},
 	[130] = {exclusiveWith = {131}},
 }
-local service = QuestRelations:Create(bundled, {getQuestieLoader = function() return nil end})
+local service = QuestRelations:Create(bundled, {getQuestieDB = function() return nil end})
 
 local relations = service:Get(100)
 assertArray(relations.requiresAll, {90, 91}, "requiresAll normalization")
@@ -53,32 +53,38 @@ assert(empty.source == nil)
 
 local queryCalls = 0
 local queryResult = 201
-local currentLoader
-local function validLoader()
-	return {
-		ImportModule = function(_, moduleName)
-			assert(moduleName == "QuestieDB")
-			return {
-				QueryQuestSingle = function(questID, field)
-					queryCalls = queryCalls + 1
-					assert(field == "nextQuestInChain")
-					assert(type(questID) == "number")
-					return queryResult
-				end,
-			}
+local db = {
+	Quest = {
+		Get = function(questID, field)
+			queryCalls = queryCalls + 1
+			assert(field == "nextQuestInChain")
+			assert(type(questID) == "number")
+			return queryResult
 		end,
-	}
+	},
+}
+local oldAccessor, oldLibrary = _G.GetLibQuestieDB, _G.LibQuestieDB
+local requests = 0
+local function getLibrary(contract, addonName)
+	requests = requests + 1
+	assert(contract == 6 and addonName == "EveryQuest")
+	return db
 end
-currentLoader = validLoader()
-local questie = QuestRelations:Create(nil, {
-	getQuestieLoader = function() return currentLoader end,
-})
+_G.GetLibQuestieDB = getLibrary
+_G.LibQuestieDB = {Quest = {Get = function() return 999 end}}
+local questie = QuestRelations:Create()
 
 local fromQuestie = questie:Get(200)
 assertArray(fromQuestie.followUps, {201})
 assert(fromQuestie.source == "questie")
 assertArray(questie:Get(200).followUps, {201})
 assert(queryCalls == 1, "only valid Questie results should be cached")
+
+queryResult = 0
+assertArray(questie:Get(202).followUps, {}, "end of chain")
+queryResult = 203
+assertArray(questie:Get(202).followUps, {203})
+assert(requests == 1, "reuse the negotiated library across quests")
 
 local inlineCalls = queryCalls
 local inline = questie:Get(300, {nextQuestInChain = 301})
@@ -88,41 +94,41 @@ assert(queryCalls == inlineCalls, "inline bundled follow-up must win over Questi
 
 local bothCalls = queryCalls
 queryResult = 401
-local both = QuestRelations:Create({[400] = {requiresAll = {399}}}, {
-	getQuestieLoader = function() return currentLoader end,
-}):Get(400)
+local both = QuestRelations:Create({[400] = {requiresAll = {399}}}):Get(400)
 assertArray(both.requiresAll, {399})
 assertArray(both.followUps, {401})
 assert(both.source == "both")
 assert(queryCalls == bothCalls + 1)
 
-local function assertRetryableFailure(questID, brokenLoader, validResult, message)
-	currentLoader = brokenLoader
-	local retry = QuestRelations:Create(nil, {getQuestieLoader = function() return currentLoader end})
-	assertArray(retry:Get(questID).followUps, {}, message)
-	queryResult = validResult
-	currentLoader = validLoader()
-	assertArray(retry:Get(questID).followUps, {validResult}, message .. " must remain retryable")
+local function assertRetryableFailure(accessor, message)
+	_G.GetLibQuestieDB = accessor
+	local retry = QuestRelations:Create()
+	assertArray(retry:Get(500).followUps, {}, message)
+	_G.GetLibQuestieDB = getLibrary
+	queryResult = 501
+	assertArray(retry:Get(500).followUps, {501}, message .. " must remain retryable")
 end
 
-assertRetryableFailure(500, nil, 501, "absent Questie")
-assertRetryableFailure(502, false, 503, "disabled Questie")
-assertRetryableFailure(504, "invalid loader", 505, "malformed Questie loader")
-assertRetryableFailure(506, {ImportModule = function() error("import failure") end}, 507, "Questie import error")
-assertRetryableFailure(508, {ImportModule = function() return "invalid module" end}, 509, "malformed Questie module")
-assertRetryableFailure(510, {ImportModule = function() return {QueryQuestSingle = true} end}, 511, "malformed Questie query")
-assertRetryableFailure(512, {ImportModule = function() return {QueryQuestSingle = function() error("query failure") end} end}, 513, "Questie query error")
+local function fail() error("provider unavailable") end
+assertRetryableFailure(function() return nil, "refused" end, "refusal must not use legacy data")
+assertRetryableFailure(false, "malformed accessor")
+assertRetryableFailure(fail, "accessor error")
+assertRetryableFailure(function() return "invalid" end, "malformed library")
+assertRetryableFailure(function() return setmetatable({}, {__index = fail}) end, "field lookup error")
+assertRetryableFailure(function() return {Quest = {Get = true}} end, "malformed query")
+assertRetryableFailure(function() return {Quest = {Get = fail}} end, "query error")
 
-local retryValue
-currentLoader = {
-	ImportModule = function()
-		return {QueryQuestSingle = function() return retryValue end}
-	end,
-}
-local retry = QuestRelations:Create(nil, {getQuestieLoader = function() return currentLoader end})
-assertArray(retry:Get(520).followUps, {}, "nil Questie answer")
-retryValue = 521
-assertArray(retry:Get(520).followUps, {521}, "nil Questie answer must not be cached")
+_G.GetLibQuestieDB = nil
+local legacy = QuestRelations:Create()
+assertArray(legacy:Get(510).followUps, {999}, "pre-contract-6 library")
+_G.LibQuestieDB = nil
+assertRetryableFailure(nil, "absent QuestieDB")
+
+local retry = QuestRelations:Create()
+queryResult = nil
+assertArray(retry:Get(520).followUps, {}, "nil QuestieDB answer")
+queryResult = 521
+assertArray(retry:Get(520).followUps, {521}, "nil QuestieDB answer must not be cached")
 
 local invalidQuestIDs = {
 	"530",
@@ -136,18 +142,18 @@ local invalidQuestIDs = {
 	16777216,
 }
 for index, invalidQuestID in ipairs(invalidQuestIDs) do
-	retryValue = invalidQuestID
-	local invalidService = QuestRelations:Create(nil, {getQuestieLoader = function() return currentLoader end})
+	queryResult = invalidQuestID
+	local invalidService = QuestRelations:Create()
 	local questID = 530 + index
 	assertArray(invalidService:Get(questID).followUps, {}, "invalid Questie ID must fail open")
-	retryValue = questID + 100
+	queryResult = questID + 100
 	assertArray(invalidService:Get(questID).followUps, {questID + 100}, "invalid Questie ID must remain retryable")
 end
 
-retryValue = 600
-local selfService = QuestRelations:Create(nil, {getQuestieLoader = function() return currentLoader end})
+queryResult = 600
+local selfService = QuestRelations:Create()
 assertArray(selfService:Get(600).followUps, {}, "direct Questie self-edge must be rejected")
-retryValue = 601
+queryResult = 601
 assertArray(selfService:Get(600).followUps, {601}, "rejected self-edge must not be cached")
 
 local callsBeforeInvalidCurrent = queryCalls
@@ -155,4 +161,5 @@ assertArray(questie:Get("700").followUps, {})
 assertArray(questie:Get(700.5).followUps, {})
 assert(queryCalls == callsBeforeInvalidCurrent, "invalid current quest IDs must not query Questie")
 
+_G.GetLibQuestieDB, _G.LibQuestieDB = oldAccessor, oldLibrary
 print("Quest relations tests passed.")

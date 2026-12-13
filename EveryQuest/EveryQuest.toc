@@ -4,7 +4,7 @@
 ## Author: Ancestral Forge
 ## SavedVariables: EveryQuestDB
 ## SavedVariablesPerCharacter: EveryQuestDBPC
-## OptionalDeps: Questie
+## OptionalDeps: QuestieDB
 ## Version: 2026.4.1
 ## X-Maintainer: Ancestral Forge
 ## X-Original-Title: EveryQuest
