@@ -1573,6 +1573,13 @@ function EveryQuest:SaveQuestHistoryByID(questid, category, qstatus, questTitle,
 		changed = not added
 	end
 	if qstatus ~= nil then
+		-- An old abandonment would make a fresh -1 look like a legacy abandon.
+		if qstatus == 0 or qstatus == 1 then
+			history.abandoned = nil
+			history.failed = nil
+		elseif qstatus == -1 then
+			history.abandoned = nil
+		end
 		if history.status ~= qstatus then
 			history.status = qstatus
 			changed = not added
