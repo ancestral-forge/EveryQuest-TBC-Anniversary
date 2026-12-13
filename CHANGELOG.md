@@ -7,6 +7,8 @@ release-5 provenance is documented in `SVN_IMPORT_NOTES.md`.
 
 ## [Unreleased]
 
+## [2026.4.2] - 2026-12-13
+
 ### Changed
 
 - With QuestieDB enabled, EveryQuest can mark a skipped quest as Unavailable
