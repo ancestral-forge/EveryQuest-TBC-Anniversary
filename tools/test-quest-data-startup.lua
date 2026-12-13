@@ -250,6 +250,32 @@ h.printed = {}
 h.reporter(h.eq, h.summary, {scanned = false})
 assert(#h.printed == 1 and h.printed[1] == "EveryQuest: Ready with warnings — 10/10 quest data groups; quest log scan failed.")
 
+-- Current Zone should recognize the client language without changing menu labels.
+h = newHarness()
+h:login()
+local zoneText = "City of Stormwind"
+h.env.GetRealZoneText = function() return zoneText end
+assert(h.eq:SelectCurrentZone() and h.session.zoneid == 1519, "keep English city aliases")
+local areaNames = {[12] = "Элвиннский лес", [1519] = "Штормград", [3521] = "Зангартопь"}
+h.env.C_Map = {
+	GetAreaInfo = function(areaID)
+		assert(areaID > 0, "quest categories are not map areas")
+		return areaNames[areaID]
+	end,
+}
+zoneText = "Элвиннский лес"
+h.eq.db.profile.view = "history"
+h.eq.CurrentZoneButton.scripts.OnClick()
+assert(h.eq.db.profile.view == "zone" and h.session.zoneid == 12, "open Elwynn from history")
+zoneText = "Штормград"
+assert(h.eq:SelectCurrentZone() and h.session.zoneid == 1519)
+zoneText = "Зангартопь"
+assert(h.eq:SelectCurrentZone() and h.session.zonegroup == "Outland" and h.session.zoneid == 3521)
+zoneText = "Unknown zone"
+assert(not h.eq:SelectCurrentZone() and h.eq.db.char.zoneid == 3521, "preserve the last valid zone")
+zoneText = "Elwynn Forest"
+assert(h.eq:SelectCurrentZone() and h.session.zoneid == 12)
+
 -- Direct initialization itself stays silent; diagnostic details use the existing Debug gate.
 h = newHarness({Classes = "MISSING"})
 local summary = h.initialize(h.eq)

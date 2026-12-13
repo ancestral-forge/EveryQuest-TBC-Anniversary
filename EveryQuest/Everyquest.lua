@@ -697,12 +697,25 @@ local function zoneNameMatches(menuZone, currentZone)
 	return cityName ~= nil and (menuZone == cityName or menuZone == cityName .. " City")
 end
 
+local localizedZoneNames = {}
+
+local function localizedZoneMatches(areaID, currentZone)
+	-- Negative IDs are quest categories, not entries in AreaTable.
+	if areaID <= 0 or not C_Map or not C_Map.GetAreaInfo then
+		return false
+	end
+	if not localizedZoneNames[areaID] then
+		localizedZoneNames[areaID] = C_Map.GetAreaInfo(areaID)
+	end
+	return localizedZoneNames[areaID] == currentZone
+end
+
 local function getCurrentZoneSelection()
 	local currentZone = GetRealZoneText and GetRealZoneText()
 	if currentZone and currentZone ~= "" then
 		for group, zones in pairs(zonemenu) do
 			for _, zone in pairs(zones) do
-				if zoneNameMatches(zone[2], currentZone) then
+				if zoneNameMatches(zone[2], currentZone) or localizedZoneMatches(zone[1], currentZone) then
 					return group, zone
 				end
 			end
