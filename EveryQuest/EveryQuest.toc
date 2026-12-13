@@ -5,7 +5,7 @@
 ## SavedVariables: EveryQuestDB
 ## SavedVariablesPerCharacter: EveryQuestDBPC
 ## OptionalDeps: QuestieDB
-## Version: 2026.4.1
+## Version: 2026.4.2
 ## X-Maintainer: Ancestral Forge
 ## X-Original-Title: EveryQuest
 ## X-Original-Author: kandarz
