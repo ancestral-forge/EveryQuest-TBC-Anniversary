@@ -9,17 +9,23 @@ release-5 provenance is documented in `SVN_IMPORT_NOTES.md`.
 
 ### Changed
 
-- EveryQuest can now identify skipped quests with QuestieDB alone. Older
-  Questie installations need the separate QuestieDB addon for these hints.
+- With QuestieDB enabled, EveryQuest can mark a skipped quest as Unavailable
+  once you reach the next quest in the chain. Questie itself can stay disabled.
+  If you use an older version of Questie without a separate QuestieDB addon,
+  install and enable QuestieDB to keep these hints.
 
 ### Fixed
 
-- When two quests share a name, EveryQuest now checks the quest log before
-  updating their progress.
-- Keep status changes and Clear Status on the quest you right-clicked, even
-  if the list refreshes or scrolls while the menu is open.
-- Current Zone now recognizes local zone names on non-English clients.
-- A quest you abandon and pick up again now shows Failed if you fail the new attempt.
+- Changing or clearing a status now affects the quest you right-clicked,
+  even if the list refreshes or scrolls while the menu is open.
+- When two quests in your log share a name, progress on one no longer
+  changes the status of the other.
+- Quests with the same name that otherwise sort equally now stay in a
+  consistent order in the zone and history lists.
+- If you abandon a quest, pick it up again and fail the new attempt,
+  EveryQuest now shows Failed instead of Abandoned.
+- The Current Zone button now recognizes localized zone names on
+  non-English clients.
 
 ## [2026.4.1] - 2026-10-23
 
