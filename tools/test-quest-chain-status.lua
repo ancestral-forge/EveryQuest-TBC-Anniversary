@@ -8,20 +8,17 @@ _G.EveryQuest = previousEveryQuest
 local histories, completed = {}, {}
 local chain = {[100] = 101}
 local queryCalls = 0
-local questieLoader = {
-	ImportModule = function(_, moduleName)
-		assert(moduleName == "QuestieDB")
-		return {
-			QueryQuestSingle = function(questID, field)
-				queryCalls = queryCalls + 1
-				assert(field == "nextQuestInChain")
-				return chain[questID]
-			end,
-		}
-	end,
+local questieDB = {
+	Quest = {
+		Get = function(questID, field)
+			queryCalls = queryCalls + 1
+			assert(field == "nextQuestInChain")
+			return chain[questID]
+		end,
+	},
 }
 local relations = addon.QuestRelations:Create(nil, {
-	getQuestieLoader = function() return questieLoader end,
+	getQuestieDB = function() return questieDB end,
 })
 local state = addon.QuestState:Create({
 	store = {GetHistory = function(_, questID) return histories[questID] end},
@@ -55,19 +52,20 @@ assert(evaluate(firstQuest) == nil, "changing completion evidence must not need 
 local embeddedCalls = queryCalls
 histories[201] = {id = 201, status = 2}
 assert(evaluate({id = 200, nextQuestInChain = 201, r = 1}) == -2)
-assert(queryCalls == embeddedCalls, "bundled follow-ups take precedence over Questie")
+assert(queryCalls == embeddedCalls, "bundled follow-ups take precedence over QuestieDB")
 
-questieLoader = nil
+relations:Configure({getQuestieDB = function() return nil end})
 local unrelated = {id = 300, r = 1}
 legacy, result = evaluate(unrelated)
 assert(legacy == nil and result.availability.state == "unknown")
-questieLoader = {ImportModule = function() error("Questie not ready") end}
+local ready = false
+relations:Configure({getQuestieDB = function()
+	if not ready then error("QuestieDB not ready") end
+	return questieDB
+end})
 assert(evaluate(unrelated) == nil, "faulty optional provider must fail open")
-questieLoader = {
-	ImportModule = function()
-		return {QueryQuestSingle = function() return 301 end}
-	end,
-}
+ready = true
+chain[300] = 301
 histories[301] = {status = 1}
 assert(evaluate(unrelated) == -2, "failed lookups must recover without a reload")
 

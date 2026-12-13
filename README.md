@@ -12,6 +12,16 @@ See `SVN_IMPORT_NOTES.md` for original package provenance, `CHANGELOG.md` for
 release history, and `CONTRIBUTING.md` for development checks and release
 rules.
 
+## Optional quest chains
+
+EveryQuest works on its own. Enable [QuestieDB](https://github.com/Questie/QuestieDB)
+to help identify skipped quests. If you have already reached the next quest in
+a chain, EveryQuest can mark the earlier quest as Unavailable. You can still
+set its status manually.
+
+Questie can be disabled. Older Questie installations without a separate
+QuestieDB addon no longer supply these hints.
+
 ## Support
 
 If you like this addon or the work behind it, you can support Ancestral Forge

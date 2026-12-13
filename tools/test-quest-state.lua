@@ -8,7 +8,7 @@ _G.EveryQuest = previousEveryQuest
 
 local root = {[10] = {}}
 local store = addon.QuestStore:Create(root, {groupOrder = {"Test"}})
-local relations = addon.QuestRelations:Create(nil, {getQuestieLoader = function() return nil end})
+local relations = addon.QuestRelations:Create(nil, {getQuestieDB = function() return nil end})
 local level = 10
 local completed = {}
 local service = addon.QuestState:Create({

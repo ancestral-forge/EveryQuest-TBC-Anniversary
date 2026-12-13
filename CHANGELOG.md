@@ -7,6 +7,11 @@ release-5 provenance is documented in `SVN_IMPORT_NOTES.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- EveryQuest can now identify skipped quests with QuestieDB alone. Older
+  Questie installations need the separate QuestieDB addon for these hints.
+
 ### Fixed
 
 - When two quests share a name, EveryQuest now checks the quest log before
