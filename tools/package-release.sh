@@ -49,14 +49,51 @@ addon_dirs=(
   EveryQuest_Seasonal
 )
 
+for dir in "${addon_dirs[@]}"; do
+  if [[ ! -f "$repo_root/$dir/$dir.toc" ]]; then
+    echo "Missing addon TOC: $dir/$dir.toc" >&2
+    exit 1
+  fi
+  for toc in "$repo_root/$dir"/*.toc; do
+    if ! awk -v version="$version" '
+      { sub(/\r$/, "") }
+      /^## Version:/ {
+        sub(/^## Version: */, "")
+        if (($0 "") != version) exit 1
+        has_version = 1
+      }
+      /^## Interface:/ {
+        sub(/^## Interface: */, "")
+        if ($0 != "20506") exit 1
+        has_interface = 1
+      }
+      END { if (!has_version || !has_interface) exit 1 }
+    ' "$toc"; then
+      echo "$toc must declare Version $version and Interface 20506" >&2
+      exit 1
+    fi
+  done
+done
+
+# Read the exact version section before replacing the previous build.
+if ! notes="$(awk -v heading="[$version]" '
+  { sub(/\r$/, "") }
+  /^## \[/ {
+    if (in_section) exit
+    if ($2 == heading) in_section = 1
+    next
+  }
+  in_section && (started || NF) { print; started = 1 }
+  END { if (!in_section) exit 1 }
+' "$repo_root/CHANGELOG.md")"; then
+  echo "Missing release heading in CHANGELOG.md: ## [$version]" >&2
+  exit 1
+fi
+
 rm -rf "$dist_dir"
 mkdir -p "$staging_dir"
 
 for dir in "${addon_dirs[@]}"; do
-  if [[ ! -d "$repo_root/$dir" ]]; then
-    echo "Missing addon directory: $dir" >&2
-    exit 1
-  fi
   cp -R "$repo_root/$dir" "$staging_dir/"
 done
 
@@ -81,30 +118,11 @@ else
   exit 1
 fi
 
-notes_section="$dist_dir/release-notes-section.md"
-awk -v version="$version" '
-  $0 ~ "^## \\[" version "\\]" {
-    in_section = 1
-    skip_leading_blank = 1
-    next
-  }
-  in_section && /^## \[/ {
-    exit
-  }
-  in_section {
-    if (skip_leading_blank && $0 == "") {
-      next
-    }
-    skip_leading_blank = 0
-    print
-  }
-' "$repo_root/CHANGELOG.md" > "$notes_section"
-
 {
   echo "## EveryQuest TBC Anniversary"
   echo
-  if [[ -s "$notes_section" ]]; then
-    sed '${/^$/d;}' "$notes_section"
+  if [[ -n "$notes" ]]; then
+    printf '%s\n' "$notes"
   else
     echo "See CHANGELOG.md for release details."
   fi
