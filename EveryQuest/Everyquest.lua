@@ -1909,10 +1909,12 @@ function EveryQuest:AddQuest(questindex, category, qstatus)
 end
 
 function EveryQuest:UpdateStatus(displayid, queststatus)
-	local quest = questdisplay[displayid]
-	if not quest then return end
+	self:SetQuestStatus(questdisplay[displayid], sessionvars.zoneid, queststatus)
+end
+
+function EveryQuest:SetQuestStatus(quest, zoneid, queststatus)
+	if not quest or not zoneid then return end
 	local questid = quest.id
-	local zoneid = sessionvars.zoneid
 	if queststatus == nil then
 		self.QuestStore:RemoveHistoryRecord(questid, zoneid)
 		self:UpdateFrame()
@@ -2050,7 +2052,7 @@ function EveryQuest:SortTable(a,b,questlist)
 		if atype == btype then
 			if (alevel == blevel) then-- or (alevel == d.r) or (c.r == d.r) or (c.r == d.r) then
 				if sorta.n == sortb.n then
-					return false
+					return (tonumber(sorta.id) or 0) < (tonumber(sortb.id) or 0)
 				elseif sorta.n < sortb.n then
 					return true
 				elseif sorta.n > sortb.n then
@@ -2190,13 +2192,15 @@ function EveryQuest:ButtonEnter(frame)
 end
 
 function EveryQuest:BuildQuestMenu(displayID)
+	-- The list can redraw or scroll while the menu is open.
+	local quest, zoneid = questdisplay[displayID], sessionvars.zoneid
 	local function statusLine(text, status)
 		return {
 			text = text,
 			checked = self:GetStatus(displayID, status),
 			isNotRadio = false,
 			func = function()
-				self:UpdateStatus(displayID, status)
+				self:SetQuestStatus(quest, zoneid, status)
 				CloseDropDownMenus()
 			end,
 		}

@@ -47,4 +47,13 @@ assert(
 	"equal-level quests must continue to sort alphabetically"
 )
 
+local first = {id = 6064, n = "Taming the Beast", r = 10}
+local second = {id = 6102, n = "Taming the Beast", r = 10}
+assert(EveryQuest:SortTable(first, second), "quest ID must break ties for identical rows")
+assert(not EveryQuest:SortTable(second, first))
+assert(not EveryQuest:SortTable(first, first))
+local tiedHistory = {[6064] = first, [6102] = second}
+assert(EveryQuest:SortTable(6064, 6102, tiedHistory))
+assert(not EveryQuest:SortTable(6102, 6064, tiedHistory))
+
 print("Quest sort comparator test passed.")
