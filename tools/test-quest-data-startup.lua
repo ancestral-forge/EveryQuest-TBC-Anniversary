@@ -262,4 +262,37 @@ for _, message in ipairs(h.printed) do
 end
 assert(failureDebugged and h.session.questDataLoadFailures == nil)
 
+-- A failed retry can reach the log before a separate failure event.
+local retry = {questID = 108, title = "Retry", isComplete = 0}
+h = newHarness(nil, {retry})
+h.env.time = function() return 100 end
+h:login()
+local history = h.eq:GetHistoryByQuestID(108)
+history.count, history.completed = 3, 80
+h.eq:QUEST_REMOVED(108)
+assert(history.abandoned == 100)
+h.eq:QUEST_ACCEPTED(1, 108)
+retry.isComplete = -1
+assert(h.scan(h.eq, false) == 1)
+assert(h.eq:GetQuestState(108).progress.status == "failed", "an old abandonment must not mask a failed retry")
+assert(history.abandoned == nil and history.failed == nil)
+assert(history.count == 3 and history.completed == 80)
+
+-- The first observation after login may already be a failure.
+h = newHarness(nil, {retry})
+h.eq.db.char.history[12] = {[108] = {id = 108, status = -1, abandoned = 90}}
+h.eq.QuestStore:SetHistoryRoot(h.eq.db.char.history)
+assert(h.eq:GetQuestState(108).progress.status == "abandoned")
+h:login()
+history = h.eq:GetHistoryByQuestID(108)
+assert(h.eq:GetQuestState(108).progress.status == "failed" and history.abandoned == nil)
+h.env.time = function() return 120 end
+h.eq:QUEST_FAILED("Retry")
+assert(h.scan(h.eq, false) == 1 and history.failed == 120)
+h.eq:QUEST_ACCEPTED(1, 108)
+assert(history.status == 0 and history.failed == nil)
+h.eq:QUEST_REMOVED(108)
+retry.isComplete = 1
+assert(h.scan(h.eq, false) == 1 and history.status == 1 and history.abandoned == nil)
+
 print("Quest data startup tests passed.")
