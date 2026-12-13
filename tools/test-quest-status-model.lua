@@ -106,6 +106,25 @@ assert(EveryQuest.db.char.history[15][42] == nil, "Clear Status must remove the 
 assert(EveryQuest:GetStatus(8, nil), "Clear Status must be selected when no status is stored")
 assert(closeCount == 4 and EveryQuest.frameUpdates == 4)
 
+-- A redraw can put another quest under an open menu.
+local other = {id = 43, n = quest.n, s = 3}
+menu = EveryQuest:BuildQuestMenu(8)
+questdisplay[8] = other
+sessionvars.zoneid = 16
+menu[2].func()
+assert(EveryQuest.db.char.history[15][42] and EveryQuest.db.char.history[15][42].status == 2,
+	"Completed must follow the original quest and zone")
+assert(not EveryQuest.QuestStore:GetHistory(43), "the replacement row must stay untouched")
+
+EveryQuest.QuestStore:EnsureHistoryRecord(43, {zoneID = 16, quest = other}).status = 1
+questdisplay[8], sessionvars.zoneid = quest, 15
+menu = EveryQuest:BuildQuestMenu(8)
+questdisplay[8], sessionvars.zoneid = other, 16
+menu[8].func()
+assert(not EveryQuest.QuestStore:GetHistory(42), "Clear Status must clear the original quest")
+assert(EveryQuest.QuestStore:GetHistory(43).status == 1, "Clear Status must preserve the replacement")
+questdisplay[8], sessionvars.zoneid = quest, 15
+
 local lifecycle = {id = 42, status = -3, abandoned = 80}
 EveryQuest.db.char.history[15][42] = lifecycle
 EveryQuest.QuestStore:SetHistoryRoot(EveryQuest.db.char.history)

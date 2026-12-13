@@ -7,6 +7,11 @@ release-5 provenance is documented in `SVN_IMPORT_NOTES.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep status changes and Clear Status on the quest you right-clicked, even
+  if the list refreshes or scrolls while the menu is open.
+
 ## [2026.4.1] - 2026-10-23
 
 ### Changed
